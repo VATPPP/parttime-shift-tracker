@@ -1,0 +1,681 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ShiftTracker.App.Views.WorkplaceEditorPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:ShiftTracker.App.Controls"
+    xmlns:vm="clr-namespace:ShiftTracker.App.ViewModels"
+    x:DataType="vm:WorkplaceEditorViewModel"
+    Title="{Binding PageTitle}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="Transparent">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <controls:AppWallpaperBackground Grid.RowSpan="3" />
+
+        <!-- ================= HEADER ================= -->
+        <Border
+            Grid.Row="0"
+            Padding="18,14"
+            BackgroundColor="{DynamicResource CardBackgroundColor}"
+            Stroke="{DynamicResource PrimaryBorderColor}"
+            StrokeThickness="1">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="0,0,24,24" />
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow
+                    Brush="#1A000000"
+                    Offset="0,4"
+                    Radius="12"
+                    Opacity="0.14" />
+            </Border.Shadow>
+
+            <Grid ColumnDefinitions="40,*,40" VerticalOptions="Center">
+                <Border
+                    Grid.Column="0"
+                    WidthRequest="40"
+                    HeightRequest="40"
+                    BackgroundColor="{DynamicResource NavButtonBgColor}"
+                    Stroke="{DynamicResource SubtleBorderColor}"
+                    StrokeThickness="1"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding CancelCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label
+                        Text="‹"
+                        FontSize="22"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center"
+                        TextColor="{DynamicResource PrimaryColor}" />
+                </Border>
+
+                <Label
+                    Grid.Column="1"
+                    Text="{Binding PageTitle}"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    HorizontalTextAlignment="Center"
+                    VerticalOptions="Center"
+                    TextColor="{DynamicResource PrimaryTextColor}" />
+
+                <Border
+                    Grid.Column="2"
+                    WidthRequest="40"
+                    HeightRequest="40"
+                    BackgroundColor="{DynamicResource NavButtonBgColor}"
+                    Stroke="{DynamicResource SubtleBorderColor}"
+                    StrokeThickness="1"
+                    IsVisible="{Binding CanArchive}"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ArchiveCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label
+                        Text="🗄️"
+                        FontSize="15"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ================= BODY ================= -->
+        <ScrollView
+            Grid.Row="1"
+            VerticalScrollBarVisibility="Never"
+            HorizontalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="16,14,16,24" Spacing="14">
+
+                <!-- 1. BASIC INFORMATION -->
+                <Border
+                    Padding="16"
+                    BackgroundColor="{DynamicResource CardBackgroundColor}"
+                    Stroke="{DynamicResource PrimaryBorderColor}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="20" />
+                    </Border.StrokeShape>
+
+                    <VerticalStackLayout Spacing="12">
+                        <Label
+                            Text="🏢 Thông tin cơ bản"
+                            FontSize="15"
+                            FontAttributes="Bold"
+                            TextColor="{DynamicResource PrimaryTextColor}" />
+
+                        <VerticalStackLayout Spacing="5">
+                            <Label
+                                Text="Tên nơi làm việc"
+                                FontSize="12"
+                                TextColor="{DynamicResource SecondaryTextColor}" />
+                            <Border
+                                Padding="12,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Entry
+                                    Text="{Binding Name, Mode=TwoWay}"
+                                    Placeholder="VD: Quán Cafe ABC, Gia sư Toán..."
+                                    PlaceholderColor="#9E9E9E"
+                                    FontSize="15"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="6">
+                            <Label
+                                Text="Màu nhận diện"
+                                FontSize="12"
+                                TextColor="{DynamicResource SecondaryTextColor}" />
+                            <FlexLayout
+                                Wrap="Wrap"
+                                Direction="Row"
+                                JustifyContent="Start"
+                                AlignItems="Center"
+                                BindableLayout.ItemsSource="{Binding ColorOptions}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:WorkplaceColorItem">
+                                        <Border
+                                            Margin="0,3,8,3"
+                                            WidthRequest="34"
+                                            HeightRequest="34"
+                                            Padding="3"
+                                            BackgroundColor="Transparent"
+                                            Stroke="Transparent"
+                                            StrokeThickness="2">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="17" />
+                                            </Border.StrokeShape>
+                                            <Border.Triggers>
+                                                <DataTrigger
+                                                    TargetType="Border"
+                                                    Binding="{Binding IsSelected}"
+                                                    Value="True">
+                                                    <Setter Property="Stroke" Value="{DynamicResource PrimaryTextColor}" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer
+                                                    Command="{Binding SelectCommand}"
+                                                    CommandParameter="{Binding .}" />
+                                            </Border.GestureRecognizers>
+                                            <Ellipse Fill="{Binding PreviewColor}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 2. PAY RATE & MULTIPLIERS -->
+                <Border
+                    Padding="16"
+                    BackgroundColor="{DynamicResource CardBackgroundColor}"
+                    Stroke="{DynamicResource PrimaryBorderColor}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="20" />
+                    </Border.StrokeShape>
+
+                    <VerticalStackLayout Spacing="12">
+                        <Label
+                            Text="💰 Mức lương &amp; Hệ số"
+                            FontSize="15"
+                            FontAttributes="Bold"
+                            TextColor="{DynamicResource PrimaryTextColor}" />
+
+                        <VerticalStackLayout Spacing="5">
+                            <Label
+                                Text="Lương cơ bản / giờ (VNĐ)"
+                                FontSize="12"
+                                TextColor="{DynamicResource SecondaryTextColor}" />
+                            <Border
+                                Padding="12,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Entry
+                                    Text="{Binding DefaultHourlyRateText, Mode=TwoWay}"
+                                    Keyboard="Numeric"
+                                    Placeholder="22000"
+                                    PlaceholderColor="#9E9E9E"
+                                    FontSize="15"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <BoxView HeightRequest="1" Color="{DynamicResource SubtleBorderColor}" />
+
+                        <!-- OT -->
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                <Label
+                                    Text="Tính làm thêm giờ (OT)"
+                                    FontSize="14"
+                                    FontAttributes="Bold"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                                <Label
+                                    Text="Tự động nhân hệ số sau mốc giờ quy định"
+                                    FontSize="11"
+                                    TextColor="{DynamicResource SecondaryTextColor}" />
+                            </VerticalStackLayout>
+                            <Switch
+                                Grid.Column="1"
+                                IsToggled="{Binding IsOtEnabled, Mode=TwoWay}"
+                                OnColor="{DynamicResource PrimaryBorderColor}"
+                                ThumbColor="{DynamicResource PrimaryColor}" />
+                        </Grid>
+
+                        <Grid
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="10"
+                            IsVisible="{Binding IsOtEnabled}">
+                            <VerticalStackLayout Grid.Column="0" Spacing="5">
+                                <Label
+                                    Text="Bắt đầu OT từ"
+                                    FontSize="12"
+                                    TextColor="{DynamicResource SecondaryTextColor}" />
+                                <Border
+                                    Padding="10,2"
+                                    BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                    Stroke="{DynamicResource PrimaryBorderColor}"
+                                    StrokeThickness="1">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+                                    <TimePicker
+                                        Time="{Binding OtThresholdTime, Mode=TwoWay}"
+                                        Format="HH:mm"
+                                        FontSize="15"
+                                        FontAttributes="Bold"
+                                        TextColor="{DynamicResource PrimaryTextColor}" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="5">
+                                <Label
+                                    Text="Hệ số nhân OT"
+                                    FontSize="12"
+                                    TextColor="{DynamicResource SecondaryTextColor}" />
+                                <Border
+                                    Padding="12,2"
+                                    BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                    Stroke="{DynamicResource PrimaryBorderColor}"
+                                    StrokeThickness="1">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+                                    <Entry
+                                        Text="{Binding OtMultiplierText, Mode=TwoWay}"
+                                        Keyboard="Numeric"
+                                        Placeholder="2"
+                                        PlaceholderColor="#9E9E9E"
+                                        FontSize="15"
+                                        TextColor="{DynamicResource PrimaryTextColor}" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <BoxView HeightRequest="1" Color="{DynamicResource SubtleBorderColor}" />
+
+                        <!-- Holiday -->
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                <Label
+                                    Text="Áp dụng hệ số Ngày lễ"
+                                    FontSize="14"
+                                    FontAttributes="Bold"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                                <Label
+                                    Text="Nhân lương khi bật chế độ ngày lễ trong ca"
+                                    FontSize="11"
+                                    TextColor="{DynamicResource SecondaryTextColor}" />
+                            </VerticalStackLayout>
+                            <Switch
+                                Grid.Column="1"
+                                IsToggled="{Binding IsHolidayEnabled, Mode=TwoWay}"
+                                OnColor="{DynamicResource PrimaryBorderColor}"
+                                ThumbColor="{DynamicResource PrimaryColor}" />
+                        </Grid>
+
+                        <Grid
+                            ColumnDefinitions="*,*"
+                            ColumnSpacing="10"
+                            IsVisible="{Binding IsHolidayEnabled}">
+                            <VerticalStackLayout Grid.Column="0" Spacing="5">
+                                <Label
+                                    Text="Hệ số giờ thường lễ"
+                                    FontSize="12"
+                                    TextColor="{DynamicResource SecondaryTextColor}" />
+                                <Border
+                                    Padding="12,2"
+                                    BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                    Stroke="{DynamicResource PrimaryBorderColor}"
+                                    StrokeThickness="1">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+                                    <Entry
+                                        Text="{Binding HolidayRegularMultiplierText, Mode=TwoWay}"
+                                        Keyboard="Numeric"
+                                        Placeholder="2"
+                                        PlaceholderColor="#9E9E9E"
+                                        FontSize="15"
+                                        TextColor="{DynamicResource PrimaryTextColor}" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="5">
+                                <Label
+                                    Text="Hệ số OT ngày lễ"
+                                    FontSize="12"
+                                    TextColor="{DynamicResource SecondaryTextColor}" />
+                                <Border
+                                    Padding="12,2"
+                                    BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                    Stroke="{DynamicResource PrimaryBorderColor}"
+                                    StrokeThickness="1">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+                                    <Entry
+                                        Text="{Binding HolidayOtMultiplierText, Mode=TwoWay}"
+                                        Keyboard="Numeric"
+                                        Placeholder="4"
+                                        PlaceholderColor="#9E9E9E"
+                                        FontSize="15"
+                                        TextColor="{DynamicResource PrimaryTextColor}" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 3. LATE PENALTY RULES -->
+                <Border
+                    Padding="16"
+                    BackgroundColor="{DynamicResource CardBackgroundColor}"
+                    Stroke="{DynamicResource PrimaryBorderColor}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="20" />
+                    </Border.StrokeShape>
+
+                    <VerticalStackLayout Spacing="12">
+                        <Label
+                            Text="⏱️ Quy tắc phạt đi trễ"
+                            FontSize="15"
+                            FontAttributes="Bold"
+                            TextColor="{DynamicResource PrimaryTextColor}" />
+
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Border
+                                Grid.Column="0"
+                                Padding="6,10"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource SubtleBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsLateNone}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource PrimarySoftColor}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource PrimaryColor}" />
+                                        <Setter Property="StrokeThickness" Value="1.5" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectLateModeNoneCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label
+                                    Text="Không phạt"
+                                    FontSize="12"
+                                    FontAttributes="Bold"
+                                    HorizontalTextAlignment="Center"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+
+                            <Border
+                                Grid.Column="1"
+                                Padding="6,10"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource SubtleBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsLatePerMinute}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource PrimarySoftColor}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource PrimaryColor}" />
+                                        <Setter Property="StrokeThickness" Value="1.5" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectLateModePerMinuteCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label
+                                    Text="Theo phút"
+                                    FontSize="12"
+                                    FontAttributes="Bold"
+                                    HorizontalTextAlignment="Center"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+
+                            <Border
+                                Grid.Column="2"
+                                Padding="6,10"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource SubtleBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsLateFixed}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource PrimarySoftColor}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource PrimaryColor}" />
+                                        <Setter Property="StrokeThickness" Value="1.5" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectLateModeFixedCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label
+                                    Text="Cố định / lần"
+                                    FontSize="12"
+                                    FontAttributes="Bold"
+                                    HorizontalTextAlignment="Center"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </Grid>
+
+                        <VerticalStackLayout Spacing="5" IsVisible="{Binding ShowFreeLateThreshold}">
+                            <Label
+                                Text="Số phút miễn phạt (nhập 0 nếu phạt ngay từ phút thứ 1)"
+                                FontSize="12"
+                                TextColor="{DynamicResource SecondaryTextColor}" />
+                            <Border
+                                Padding="12,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Entry
+                                    Text="{Binding FreeLateMinutesText, Mode=TwoWay}"
+                                    Keyboard="Numeric"
+                                    Placeholder="4"
+                                    PlaceholderColor="#9E9E9E"
+                                    FontSize="15"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="5" IsVisible="{Binding IsLatePerMinute}">
+                            <Label
+                                Text="Tiền phạt mỗi phút đi trễ (VNĐ)"
+                                FontSize="12"
+                                TextColor="{DynamicResource SecondaryTextColor}" />
+                            <Border
+                                Padding="12,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Entry
+                                    Text="{Binding LatePenaltyPerMinuteText, Mode=TwoWay}"
+                                    Keyboard="Numeric"
+                                    Placeholder="1000"
+                                    PlaceholderColor="#9E9E9E"
+                                    FontSize="15"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="5" IsVisible="{Binding IsLateFixed}">
+                            <Label
+                                Text="Tiền phạt cố định mỗi lần đi trễ (VNĐ)"
+                                FontSize="12"
+                                TextColor="{DynamicResource SecondaryTextColor}" />
+                            <Border
+                                Padding="12,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Entry
+                                    Text="{Binding FixedLatePenaltyAmountText, Mode=TwoWay}"
+                                    Keyboard="Numeric"
+                                    Placeholder="20000"
+                                    PlaceholderColor="#9E9E9E"
+                                    FontSize="15"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 4. PRESET SHIFT TIMES -->
+                <Border
+                    Padding="16"
+                    BackgroundColor="{DynamicResource CardBackgroundColor}"
+                    Stroke="{DynamicResource PrimaryBorderColor}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="20" />
+                    </Border.StrokeShape>
+
+                    <VerticalStackLayout Spacing="12">
+                        <Label
+                            Text="⏰ Khung giờ ca mẫu chọn nhanh"
+                            FontSize="15"
+                            FontAttributes="Bold"
+                            TextColor="{DynamicResource PrimaryTextColor}" />
+
+                        <Label
+                            Text="Ca mẫu 1 (Vào - Ra)"
+                            FontSize="12"
+                            TextColor="{DynamicResource SecondaryTextColor}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Border
+                                Grid.Column="0"
+                                Padding="10,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <TimePicker
+                                    Time="{Binding FirstPresetStart, Mode=TwoWay}"
+                                    Format="HH:mm"
+                                    FontSize="15"
+                                    FontAttributes="Bold"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                            <Border
+                                Grid.Column="1"
+                                Padding="10,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <TimePicker
+                                    Time="{Binding FirstPresetEnd, Mode=TwoWay}"
+                                    Format="HH:mm"
+                                    FontSize="15"
+                                    FontAttributes="Bold"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </Grid>
+
+                        <Label
+                            Text="Ca mẫu 2 (Vào - Ra)"
+                            FontSize="12"
+                            TextColor="{DynamicResource SecondaryTextColor}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Border
+                                Grid.Column="0"
+                                Padding="10,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <TimePicker
+                                    Time="{Binding SecondPresetStart, Mode=TwoWay}"
+                                    Format="HH:mm"
+                                    FontSize="15"
+                                    FontAttributes="Bold"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                            <Border
+                                Grid.Column="1"
+                                Padding="10,2"
+                                BackgroundColor="{DynamicResource PrimaryCardTintColor}"
+                                Stroke="{DynamicResource PrimaryBorderColor}"
+                                StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <TimePicker
+                                    Time="{Binding SecondPresetEnd, Mode=TwoWay}"
+                                    Format="HH:mm"
+                                    FontSize="15"
+                                    FontAttributes="Bold"
+                                    TextColor="{DynamicResource PrimaryTextColor}" />
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- ================= BOTTOM ACTION BAR ================= -->
+        <Border
+            Grid.Row="2"
+            Padding="16,12"
+            BackgroundColor="{DynamicResource CardBackgroundColor}"
+            Stroke="{DynamicResource PrimaryBorderColor}"
+            StrokeThickness="1">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="22,22,0,0" />
+            </Border.StrokeShape>
+            <Grid ColumnDefinitions="*,1.6*" ColumnSpacing="10">
+                <Button
+                    Grid.Column="0"
+                    Text="Hủy"
+                    Command="{Binding CancelCommand}"
+                    HeightRequest="46"
+                    CornerRadius="14"
+                    FontSize="14"
+                    FontAttributes="Bold"
+                    BackgroundColor="{DynamicResource PrimarySoftColor}"
+                    TextColor="{DynamicResource PrimaryColor}" />
+
+                <Button
+                    Grid.Column="1"
+                    Text="Lưu nơi làm việc"
+                    Command="{Binding SaveCommand}"
+                    HeightRequest="46"
+                    CornerRadius="14"
+                    FontSize="14"
+                    FontAttributes="Bold"
+                    BackgroundColor="{DynamicResource PrimaryColor}"
+                    TextColor="#FFFFFF" />
+            </Grid>
+        </Border>
+
+    </Grid>
+</ContentPage>

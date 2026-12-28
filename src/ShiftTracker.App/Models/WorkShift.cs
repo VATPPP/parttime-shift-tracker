@@ -22,6 +22,9 @@ public class WorkShift
     public int Id { get; set; }
 
     [Indexed]
+    public int WorkplaceId { get; set; }
+
+    [Indexed]
     public DateTime ShiftDate { get; set; } = DateTime.Today;
 
     [Ignore]
@@ -36,15 +39,40 @@ public class WorkShift
 
     public string ShiftType { get; set; } = string.Empty;
 
+    public string ShiftRole { get; set; } = string.Empty;
+
     public TimeSpan StartTime { get; set; } = FirstPresetStart;
 
     public TimeSpan EndTime { get; set; } = FirstPresetEnd;
 
     public string TimeSlotsText { get; set; } = string.Empty;
 
+    public bool HasUnpaidBreak { get; set; }
+
+    public int UnpaidBreakMinutes { get; set; }
+
     public string CoworkersText { get; set; } = string.Empty;
 
     public decimal HourlyRate { get; set; } = DefaultHourlyRate;
+
+    // Rule snapshot columns (persisted per shift so future workplace edits don't alter past wages)
+    public bool IsOtEnabled { get; set; } = true;
+
+    public TimeSpan OtThreshold { get; set; } = OtThresholdTime;
+
+    public decimal OtMultiplierValue { get; set; } = 2m;
+
+    public decimal HolidayRegularMultiplierValue { get; set; } = 2m;
+
+    public decimal HolidayOtMultiplierValue { get; set; } = 4m;
+
+    public LatePenaltyMode LatePenaltyMode { get; set; } = LatePenaltyMode.PerMinute;
+
+    public int FreeLateMinutes { get; set; } = FreeLateMinutesThreshold;
+
+    public decimal LatePenaltyRate { get; set; } = LatePenaltyPerMinute;
+
+    public decimal FixedLatePenalty { get; set; } = 0m;
 
     public bool IsHoliday { get; set; }
 
@@ -72,7 +100,7 @@ public class WorkShift
         ShiftTimeSlot.ParseSlots(TimeSlotsText, StartTime, EndTime);
 
     [Ignore]
-    public double TotalMinutes =>
+    public double GrossMinutes =>
         ParsedTimeSlots.Sum(slot =>
         {
             var effectiveEnd = slot.End < slot.Start
@@ -82,23 +110,71 @@ public class WorkShift
         });
 
     [Ignore]
+    public int EffectiveUnpaidBreakMinutes =>
+        HasUnpaidBreak && UnpaidBreakMinutes > 0
+            ? Math.Min(UnpaidBreakMinutes, (int)Math.Round(GrossMinutes))
+            : 0;
+
+    [Ignore]
+    public bool HasEffectiveUnpaidBreak => EffectiveUnpaidBreakMinutes > 0;
+
+    [Ignore]
+    public string UnpaidBreakFormatted
+    {
+        get
+        {
+            var totalMins = EffectiveUnpaidBreakMinutes;
+            if (totalMins <= 0)
+            {
+                return string.Empty;
+            }
+
+            var hours = totalMins / 60;
+            var mins = totalMins % 60;
+            if (hours > 0 && mins > 0)
+            {
+                return $"{hours}h {mins}p";
+            }
+
+            return hours > 0 ? $"{hours}h" : $"{mins}p";
+        }
+    }
+
+    [Ignore]
+    public double TotalMinutes =>
+        Math.Max(0.0, GrossMinutes - EffectiveUnpaidBreakMinutes);
+
+    [Ignore]
     public double TotalHours => TotalMinutes / 60.0;
 
     [Ignore]
-    public double OtMinutes =>
-        ParsedTimeSlots.Sum(slot =>
+    public double OtMinutes
+    {
+        get
         {
-            var effectiveEnd = slot.End < slot.Start
-                ? slot.End.Add(TimeSpan.FromDays(1))
-                : slot.End;
-            if (effectiveEnd <= OtThresholdTime)
+            if (!IsOtEnabled)
             {
                 return 0.0;
             }
 
-            var otStart = slot.Start > OtThresholdTime ? slot.Start : OtThresholdTime;
-            return Math.Max(0.0, (effectiveEnd - otStart).TotalMinutes);
-        });
+            var threshold = OtThreshold;
+            var rawOt = ParsedTimeSlots.Sum(slot =>
+            {
+                var effectiveEnd = slot.End < slot.Start
+                    ? slot.End.Add(TimeSpan.FromDays(1))
+                    : slot.End;
+                if (effectiveEnd <= threshold)
+                {
+                    return 0.0;
+                }
+
+                var otStart = slot.Start > threshold ? slot.Start : threshold;
+                return Math.Max(0.0, (effectiveEnd - otStart).TotalMinutes);
+            });
+
+            return Math.Min(TotalMinutes, rawOt);
+        }
+    }
 
     [Ignore]
     public double OtHours => OtMinutes / 60.0;
@@ -110,10 +186,16 @@ public class WorkShift
     public double RegularHours => RegularMinutes / 60.0;
 
     [Ignore]
-    public decimal RegularMultiplier => IsHoliday ? 2m : 1m;
+    public decimal RegularMultiplier =>
+        IsHoliday
+            ? (HolidayRegularMultiplierValue > 0m ? HolidayRegularMultiplierValue : 2m)
+            : 1m;
 
     [Ignore]
-    public decimal OtMultiplier => IsHoliday ? 4m : 2m;
+    public decimal OtMultiplier =>
+        IsHoliday
+            ? (HolidayOtMultiplierValue > 0m ? HolidayOtMultiplierValue : 4m)
+            : (OtMultiplierValue > 0m ? OtMultiplierValue : 2m);
 
     [Ignore]
     public decimal RegularWage =>
@@ -127,13 +209,22 @@ public class WorkShift
     public decimal GrossShiftSalary => RegularWage + OtWage;
 
     [Ignore]
-    public bool IsLatePenalized => LateMinutes > FreeLateMinutesThreshold;
+    public bool IsLatePenalized =>
+        LatePenaltyMode switch
+        {
+            LatePenaltyMode.None => false,
+            LatePenaltyMode.FixedPerOccurrence => LateMinutes > FreeLateMinutes && FixedLatePenalty > 0m,
+            _ => LateMinutes > FreeLateMinutes && LatePenaltyRate > 0m
+        };
 
     [Ignore]
     public decimal LatePenaltyAmount =>
-        LateMinutes > FreeLateMinutesThreshold
-            ? LateMinutes * LatePenaltyPerMinute
-            : 0m;
+        LatePenaltyMode switch
+        {
+            LatePenaltyMode.None => 0m,
+            LatePenaltyMode.FixedPerOccurrence => IsLatePenalized ? FixedLatePenalty : 0m,
+            _ => IsLatePenalized ? LateMinutes * LatePenaltyRate : 0m
+        };
 
     [Ignore]
     public decimal EffectiveOtherPenaltyAmount =>
@@ -185,12 +276,25 @@ public class WorkShift
     public bool HasLateMinutes => HasLate || LateMinutes > 0;
 
     [Ignore]
-    public string LateStatusText =>
-        LateMinutes <= 0
-            ? string.Empty
-            : IsLatePenalized
+    public string LateStatusText
+    {
+        get
+        {
+            if (LateMinutes <= 0)
+            {
+                return string.Empty;
+            }
+
+            if (LatePenaltyMode == LatePenaltyMode.None)
+            {
+                return $"⏱️ Đi trễ {LateMinutes} phút (Không phạt)";
+            }
+
+            return IsLatePenalized
                 ? $"⏱️ Đi trễ {LateMinutes} phút (-{FormatCurrencyK(LatePenaltyAmount)})"
-                : $"⏱️ Đi trễ {LateMinutes} phút (Miễn phạt ≤ 4p)";
+                : $"⏱️ Đi trễ {LateMinutes} phút (Miễn phạt ≤ {FreeLateMinutes}p)";
+        }
+    }
 
     [Ignore]
     public bool HasCoverHours => IsCoverShift || CoverHours > 0;
@@ -231,6 +335,22 @@ public class WorkShift
 
             return string.Join(" • ", parts);
         }
+    }
+
+    public void ApplyWorkplaceDefaults(Workplace wp)
+    {
+        ArgumentNullException.ThrowIfNull(wp);
+        WorkplaceId = wp.Id;
+        HourlyRate = wp.DefaultHourlyRate > 0m ? wp.DefaultHourlyRate : DefaultHourlyRate;
+        IsOtEnabled = wp.IsOtEnabled;
+        OtThreshold = wp.OtThresholdTime;
+        OtMultiplierValue = wp.OtMultiplier > 0m ? wp.OtMultiplier : 2m;
+        HolidayRegularMultiplierValue = wp.HolidayRegularMultiplier > 0m ? wp.HolidayRegularMultiplier : 2m;
+        HolidayOtMultiplierValue = wp.HolidayOtMultiplier > 0m ? wp.HolidayOtMultiplier : 4m;
+        LatePenaltyMode = wp.LatePenaltyMode;
+        FreeLateMinutes = Math.Max(0, wp.FreeLateMinutesThreshold);
+        LatePenaltyRate = Math.Max(0m, wp.LatePenaltyPerMinute);
+        FixedLatePenalty = Math.Max(0m, wp.FixedLatePenaltyAmount);
     }
 
     public static string FormatCurrencyK(decimal amount)

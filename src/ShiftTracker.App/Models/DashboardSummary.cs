@@ -2,6 +2,8 @@ namespace ShiftTracker.App.Models;
 
 public class DashboardSummary
 {
+    public int TotalWorkDays { get; set; }
+
     public int TotalShiftRecords { get; set; }
 
     public double TotalWorkMinutes { get; set; }

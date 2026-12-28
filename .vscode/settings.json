@@ -1,3 +1,20 @@
 {
-    "dotnet.defaultSolution": "ShiftTracker.sln"
+    "dotnet.defaultSolution": "ShiftTracker.sln",
+    "files.exclude": {
+        "**/bin": true,
+        "**/obj": true
+    },
+    "search.exclude": {
+        "**/bin": true,
+        "**/obj": true
+    },
+    "files.watcherExclude": {
+        "**/bin/**": true,
+        "**/obj/**": true
+    },
+    "java.import.exclusions": [
+        "**/bin/**",
+        "**/obj/**"
+    ],
+    "java.autobuild.enabled": false
 }

@@ -14,10 +14,10 @@
 
     <Grid RowDefinitions="Auto,*">
 
-        <!-- Lớp 1 & 2: Nền hệ thống + Hình nền tùy chỉnh (Custom Wallpaper & Opacity) -->
+        <!-- Layers 1 & 2: System background + custom wallpaper (opacity & aspect) -->
         <controls:AppWallpaperBackground Grid.RowSpan="2" />
 
-        <!-- ================= HEADER: THÁNG/NĂM, CHUYỂN THÁNG & TỔNG KẾT THÁNG ================= -->
+        <!-- ================= HEADER: MONTH/YEAR, SWITCHER & MONTHLY SUMMARY ================= -->
         <Border
             Grid.Row="0"
             Padding="16,10,16,10"
@@ -36,6 +36,45 @@
             </Border.Shadow>
 
             <VerticalStackLayout Spacing="8">
+                <!-- Back to Home bar & active workplace badge -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalOptions="Center">
+                    <Border
+                        Grid.Column="0"
+                        Padding="10,4"
+                        BackgroundColor="{DynamicResource NavButtonBgColor}"
+                        Stroke="{DynamicResource SubtleBorderColor}"
+                        StrokeThickness="1"
+                        VerticalOptions="Center">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding GoToHomeCommand}" />
+                        </Border.GestureRecognizers>
+                        <Label
+                            Text="‹ Trang chủ"
+                            FontSize="11.5"
+                            FontAttributes="Bold"
+                            TextColor="{DynamicResource PrimaryColor}" />
+                    </Border>
+
+                    <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center" HorizontalOptions="End">
+                        <Ellipse
+                            WidthRequest="9"
+                            HeightRequest="9"
+                            Fill="{Binding CurrentWorkplaceColor}"
+                            VerticalOptions="Center" />
+                        <Label
+                            Text="{Binding CurrentWorkplaceName}"
+                            FontSize="12"
+                            FontAttributes="Bold"
+                            LineBreakMode="TailTruncation"
+                            MaximumWidthRequest="200"
+                            TextColor="{DynamicResource PrimaryTextColor}"
+                            VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Grid>
+
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" VerticalOptions="Center">
                     <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="Center">
                         <Label
@@ -50,7 +89,7 @@
                             TextColor="{DynamicResource SecondaryTextColor}" />
                     </VerticalStackLayout>
 
-                    <!-- Nút bật/tắt nhanh Dark Mode -->
+                    <!-- Quick Dark Mode toggle button -->
                     <Border
                         Grid.Column="1"
                         WidthRequest="32"
@@ -72,7 +111,7 @@
                             VerticalOptions="Center" />
                     </Border>
 
-                    <!-- Nút mở cài đặt Giao diện & Hình nền (🎨 Theme) -->
+                    <!-- Theme & wallpaper settings button -->
                     <Border
                         Grid.Column="2"
                         Padding="8,5"
@@ -126,7 +165,7 @@
                     </Border>
                 </Grid>
 
-                <!-- Thanh chuyển Tháng: 2 nút mũi tên hình vuông bo góc (40x40, CornerRadius=12) -->
+                <!-- Month switcher: previous/next rounded arrow buttons -->
                 <Grid ColumnDefinitions="40,*,40" VerticalOptions="Center">
                     <Border
                         Grid.Column="0"
@@ -163,7 +202,7 @@
                             TextColor="{DynamicResource PrimaryColor}" />
                     </Border>
 
-                    <!-- Chạm vào tiêu đề Tháng/Năm để mở Quick Jump Picker -->
+                    <!-- Tap Month/Year title to open Quick Jump Picker -->
                     <Border
                         Grid.Column="1"
                         Padding="10,4"
@@ -227,7 +266,7 @@
                     </Border>
                 </Grid>
 
-                <!-- Hàng tiêu đề Thứ trong tuần (T2 -> CN) -->
+                <!-- Weekday header row (Mon -> Sun) -->
                 <Grid ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="5" Padding="4,2,4,0">
                     <Label Grid.Column="0" Text="T2" FontSize="11" FontAttributes="Bold" HorizontalTextAlignment="Center" TextColor="{DynamicResource SecondaryTextColor}" />
                     <Label Grid.Column="1" Text="T3" FontSize="11" FontAttributes="Bold" HorizontalTextAlignment="Center" TextColor="{DynamicResource SecondaryTextColor}" />
@@ -240,7 +279,7 @@
             </VerticalStackLayout>
         </Border>
 
-        <!-- ================= BODY: LƯỚI LỊCH THÁNG KHUNG VUÔNG BO GÓC & BẢNG SỔ CHI TIẾT ================= -->
+        <!-- ================= BODY: MONTH CALENDAR GRID & DETAIL PANEL ================= -->
         <Grid Grid.Row="1">
             <ScrollView
                 VerticalScrollBarVisibility="Never"
@@ -249,7 +288,7 @@
                     Padding="12,10,12,86"
                     Spacing="10">
 
-                    <!-- Lưới lịch tháng 6 hàng x 7 cột (Nền kem nhạt có chiều sâu, mỗi ô ngày là khung vuông HeightRequest=52, CornerRadius=10) -->
+                    <!-- 6x7 monthly calendar grid -->
                     <Border
                         Padding="8"
                         BackgroundColor="{DynamicResource CalendarBoardBgColor}"
@@ -310,10 +349,10 @@
                                                 CommandParameter="{Binding .}" />
                                         </Border.GestureRecognizers>
 
-                                        <!-- Bố cục căn đều Trên - Dưới trong khung vuông -->
+                                        <!-- Even top-bottom layout inside day cell -->
                                         <Grid RowDefinitions="*,*">
 
-                                            <!-- Hàng trên: Số ngày + Icon 💎 (có ca làm) + Icon 🏮 (ngày lễ quy định) -->
+                                            <!-- Top row: day number + shift indicator + holiday indicator -->
                                             <HorizontalStackLayout
                                                 Grid.Row="0"
                                                 Spacing="2"
@@ -366,7 +405,7 @@
                                                     IsVisible="{Binding IsHolidayDate}" />
                                             </HorizontalStackLayout>
 
-                                            <!-- Hàng dưới: Pill/Badge TỔNG SỐ GIỜ LÀM VIỆC nổi bật ("7h", "8h", "9.5h") nền Theme Primary chữ trắng đậm -->
+                                            <!-- Bottom row: total hours badge -->
                                             <Grid
                                                 Grid.Row="1"
                                                 HorizontalOptions="Center"
@@ -408,7 +447,7 @@
                                                     </Label>
                                                 </Border>
 
-                                                <!-- Chấm tròn nhỏ nếu là hôm nay mà là ngày nghỉ -->
+                                                <!-- Small dot when today is an off day -->
                                                 <Ellipse
                                                     WidthRequest="4"
                                                     HeightRequest="4"
@@ -440,7 +479,7 @@
                         </Grid>
                     </Border>
 
-                    <!-- ================= BẢNG SỔ CHI TIẾT CA LÀM (CHỈ HIỆN KHI BẤM VÀO Ô NGÀY CÓ CA) ================= -->
+                    <!-- ================= DAY SHIFT DETAIL PANEL (SHOWN ON TAP) ================= -->
                     <Border
                         Padding="14,12"
                         BackgroundColor="{DynamicResource CardBackgroundColor}"
@@ -500,7 +539,7 @@
                                 </Border>
                             </Grid>
 
-                            <!-- Danh sách chi tiết các ca làm của ngày đang chọn -->
+                            <!-- Shift details list for the selected day -->
                             <VerticalStackLayout
                                 Spacing="6"
                                 BindableLayout.ItemsSource="{Binding SelectedDayShifts}">
@@ -543,7 +582,7 @@
                                                         </Border>
                                                     </HorizontalStackLayout>
 
-                                                    <!-- Danh sách tag người làm cùng -->
+                                                    <!-- Coworker tag chips -->
                                                     <HorizontalStackLayout
                                                         Spacing="4"
                                                         BindableLayout.ItemsSource="{Binding CoworkerList}"
@@ -568,7 +607,7 @@
                                                         </BindableLayout.ItemTemplate>
                                                     </HorizontalStackLayout>
 
-                                                    <!-- Chi tiết OT, Đi trễ, Làm dùm, Phạt (nếu có) -->
+                                                    <!-- OT, late, cover, and penalty details -->
                                                     <Label
                                                         Text="{Binding OtFormatted}"
                                                         FontSize="11"
@@ -644,13 +683,13 @@
                 </VerticalStackLayout>
             </ScrollView>
 
-            <!-- Thanh điều hướng dưới cùng dạng viên thuốc nổi (Floating Pill Bar) -->
+            <!-- Bottom floating pill navigation bar -->
             <controls:FloatingNavBar
                 ActiveTab="Calendar"
                 VerticalOptions="End" />
         </Grid>
 
-        <!-- ================= POPUP CHỌN NHANH THÁNG / NĂM (QUY TẮC ±10 NĂM & LƯỚI 3X3 + 3X4) ================= -->
+        <!-- ================= QUICK MONTH / YEAR PICKER POPUP (±10 YEARS, 3x3 + 3x4 GRID) ================= -->
         <Grid
             Grid.RowSpan="2"
             BackgroundColor="#66000000"
@@ -710,7 +749,7 @@
                         </Border>
                     </Grid>
 
-                    <!-- Khu vực Chọn Năm: Bộ điều hướng thông minh [ < ] [ 2026 ] [ > ] kèm lưới 3x3 các năm xung quanh -->
+                    <!-- Year selector: navigator with 3x3 grid of surrounding years -->
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                             <Label
@@ -869,7 +908,7 @@
                         </Grid>
                     </VerticalStackLayout>
 
-                    <!-- Khu vực Chọn Tháng: Lưới 3x4 (Th.01 -> Th.12) -->
+                    <!-- Month selector: 3x4 grid (01 -> 12) -->
                     <VerticalStackLayout Spacing="6">
                         <Label
                             Text="Chọn Tháng (1 - 12):"
@@ -931,7 +970,7 @@
                         </Grid>
                     </VerticalStackLayout>
 
-                    <!-- Nút Đến hôm nay & Xác nhận -->
+                    <!-- Jump to today & Confirm buttons -->
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,2,0,0">
                         <Button
                             Grid.Column="0"
@@ -959,7 +998,7 @@
             </Border>
         </Grid>
 
-        <!-- ================= POPUP CÀI ĐẶT GIAO DIỆN, MÀU SẮC & HÌNH NỀN (THEME) ================= -->
+        <!-- ================= THEME, COLOR & WALLPAPER SETTINGS POPUP ================= -->
         <Grid
             Grid.RowSpan="2"
             BackgroundColor="#66000000"
@@ -1021,7 +1060,7 @@
                             </Border>
                         </Grid>
 
-                        <!-- Công tắc Chế độ Ban đêm (Dark Mode) -->
+                        <!-- Dark Mode toggle -->
                         <Border
                             Padding="12,8"
                             BackgroundColor="{DynamicResource PrimaryCardTintColor}"
@@ -1050,7 +1089,7 @@
                             </Grid>
                         </Border>
 
-                        <!-- Bảng mã màu gợi ý sang trọng -->
+                        <!-- Preset color palette -->
                         <VerticalStackLayout Spacing="6">
                             <Label
                                 Text="Bảng màu chủ đạo gợi ý:"
@@ -1110,7 +1149,7 @@
                             </FlexLayout>
                         </VerticalStackLayout>
 
-                        <!-- Nhập mã màu Hex trực tiếp -->
+                        <!-- Custom Hex color input -->
                         <VerticalStackLayout Spacing="5">
                             <Label
                                 Text="Mã màu Hex tùy chỉnh (vd: #800020, #1A365D):"
@@ -1160,7 +1199,7 @@
 
                         <BoxView HeightRequest="1" Color="{DynamicResource SubtleBorderColor}" />
 
-                        <!-- Khu vực Hình nền ứng dụng (Custom Wallpaper & Opacity) -->
+                        <!-- Custom wallpaper & opacity section -->
                         <Border
                             Padding="12,10"
                             BackgroundColor="{DynamicResource PrimaryCardTintColor}"

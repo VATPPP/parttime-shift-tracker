@@ -27,7 +27,7 @@
             ColumnDefinitions="*,*,*"
             ColumnSpacing="6">
 
-            <!-- TAB 1: LỊCH -->
+            <!-- TAB 1: CALENDAR -->
             <Border
                 x:Name="CalendarPill"
                 Grid.Column="0"
@@ -60,7 +60,7 @@
                 </HorizontalStackLayout>
             </Border>
 
-            <!-- TAB 2: CA LÀM -->
+            <!-- TAB 2: SHIFTS -->
             <Border
                 x:Name="ShiftPill"
                 Grid.Column="1"
@@ -93,7 +93,7 @@
                 </HorizontalStackLayout>
             </Border>
 
-            <!-- TAB 3: THỐNG KÊ -->
+            <!-- TAB 3: DASHBOARD -->
             <Border
                 x:Name="DashboardPill"
                 Grid.Column="2"

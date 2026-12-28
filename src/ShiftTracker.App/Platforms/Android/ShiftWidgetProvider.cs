@@ -56,15 +56,81 @@ public class ShiftWidgetProvider : AppWidgetProvider
         Resource.Id.day_date_6
     ];
 
-    private static readonly int[] ShiftTextViewIds =
+    private static readonly int[] OffTextViewIds =
     [
-        Resource.Id.day_shift_0,
-        Resource.Id.day_shift_1,
-        Resource.Id.day_shift_2,
-        Resource.Id.day_shift_3,
-        Resource.Id.day_shift_4,
-        Resource.Id.day_shift_5,
-        Resource.Id.day_shift_6
+        Resource.Id.day_off_0,
+        Resource.Id.day_off_1,
+        Resource.Id.day_off_2,
+        Resource.Id.day_off_3,
+        Resource.Id.day_off_4,
+        Resource.Id.day_off_5,
+        Resource.Id.day_off_6
+    ];
+
+    private static readonly int[] InfoContainerIds =
+    [
+        Resource.Id.day_info_0,
+        Resource.Id.day_info_1,
+        Resource.Id.day_info_2,
+        Resource.Id.day_info_3,
+        Resource.Id.day_info_4,
+        Resource.Id.day_info_5,
+        Resource.Id.day_info_6
+    ];
+
+    private static readonly int[] TimeTagIds =
+    [
+        Resource.Id.day_time_0,
+        Resource.Id.day_time_1,
+        Resource.Id.day_time_2,
+        Resource.Id.day_time_3,
+        Resource.Id.day_time_4,
+        Resource.Id.day_time_5,
+        Resource.Id.day_time_6
+    ];
+
+    private static readonly int[] WorkplaceTagIds =
+    [
+        Resource.Id.day_workplace_0,
+        Resource.Id.day_workplace_1,
+        Resource.Id.day_workplace_2,
+        Resource.Id.day_workplace_3,
+        Resource.Id.day_workplace_4,
+        Resource.Id.day_workplace_5,
+        Resource.Id.day_workplace_6
+    ];
+
+    private static readonly int[] RoleTagIds =
+    [
+        Resource.Id.day_role_0,
+        Resource.Id.day_role_1,
+        Resource.Id.day_role_2,
+        Resource.Id.day_role_3,
+        Resource.Id.day_role_4,
+        Resource.Id.day_role_5,
+        Resource.Id.day_role_6
+    ];
+
+    private static readonly int[] CoworkerTagIds =
+    [
+        Resource.Id.day_coworker_0,
+        Resource.Id.day_coworker_1,
+        Resource.Id.day_coworker_2,
+        Resource.Id.day_coworker_3,
+        Resource.Id.day_coworker_4,
+        Resource.Id.day_coworker_5,
+        Resource.Id.day_coworker_6
+    ];
+
+    private static readonly int[] BreakTagIds =
+    [
+        Resource.Id.day_break_0,
+        Resource.Id.day_break_1,
+        Resource.Id.day_break_2,
+        Resource.Id.day_break_3,
+        Resource.Id.day_break_4,
+        Resource.Id.day_break_5,
+        Resource.Id.day_break_6
     ];
 
     public override void OnEnabled(Context? context)
@@ -189,14 +255,26 @@ public class ShiftWidgetProvider : AppWidgetProvider
         var monday = today.AddDays(-diffToMonday).Date;
         var sunday = monday.AddDays(6).Date;
 
-        var shifts = LoadWeekShiftsFromDatabase(context, monday, sunday);
+        var (shifts, allWorkplaceNames) = LoadWeekDataFromDatabase(context, monday, sunday);
+        var prefs = context.GetSharedPreferences($"{context.PackageName}_preferences", FileCreationMode.Private);
+        var bgHex = GetWidgetColor(prefs, WidgetThemeService.KeyBg, WidgetThemeService.DefaultBg);
+        var dayHex = GetWidgetColor(prefs, WidgetThemeService.KeyDay, WidgetThemeService.DefaultDay);
+        var timeHex = GetWidgetColor(prefs, WidgetThemeService.KeyTime, WidgetThemeService.DefaultTime);
+        var workplaceHex = GetWidgetColor(prefs, WidgetThemeService.KeyWorkplace, WidgetThemeService.DefaultWorkplace);
+        var roleHex = GetWidgetColor(prefs, WidgetThemeService.KeyRole, WidgetThemeService.DefaultRole);
+        var coworkerHex = GetWidgetColor(prefs, WidgetThemeService.KeyCoworker, WidgetThemeService.DefaultCoworker);
+        var breakHex = GetWidgetColor(prefs, WidgetThemeService.KeyBreak, WidgetThemeService.DefaultBreak);
+
+        var headerTitle = $"Lịch tuần ({monday:dd/MM} - {sunday:dd/MM})";
 
         foreach (var widgetId in appWidgetIds)
         {
             var views = new RemoteViews(context.PackageName, Resource.Layout.shift_widget_layout);
-            views.SetTextViewText(
+            ApplyRoundedTint(views, Resource.Id.widget_root, Resource.Drawable.widget_root_base, bgHex);
+            views.SetTextViewText(Resource.Id.widget_week_title, headerTitle);
+            views.SetTextColor(
                 Resource.Id.widget_week_title,
-                $"Lịch tuần ({monday:dd/MM} - {sunday:dd/MM})");
+                global::Android.Graphics.Color.ParseColor(WidgetThemeService.ComputeContrastingTextHex(bgHex)));
 
             for (var i = 0; i < 7; i++)
             {
@@ -209,27 +287,99 @@ public class ShiftWidgetProvider : AppWidgetProvider
                 views.SetTextViewText(DowTextViewIds[i], DayShortNames[i]);
                 views.SetTextViewText(DateTextViewIds[i], date.ToString("dd/MM", CultureInfo.InvariantCulture));
 
+                var isHighlighted = date == today || dayShifts.Count > 0;
+                if (isHighlighted)
+                {
+                    ApplyRoundedTint(views, HeadIds[i], Resource.Drawable.widget_day_base, dayHex);
+                    var dayTextColor = global::Android.Graphics.Color.ParseColor(WidgetThemeService.ComputeContrastingTextHex(dayHex));
+                    views.SetTextColor(DowTextViewIds[i], dayTextColor);
+                    views.SetTextColor(DateTextViewIds[i], dayTextColor);
+                }
+                else
+                {
+                    views.SetInt(HeadIds[i], "setBackgroundResource", Resource.Drawable.widget_day_idle_bg);
+                    if (OperatingSystem.IsAndroidVersionAtLeast(31))
+                    {
+                        views.SetColorStateList(HeadIds[i], "setBackgroundTintList", null);
+                    }
+
+                    views.SetTextColor(DowTextViewIds[i], global::Android.Graphics.Color.ParseColor("#4A3539"));
+                    views.SetTextColor(DateTextViewIds[i], global::Android.Graphics.Color.ParseColor("#7A5C63"));
+                }
+
                 if (dayShifts.Count > 0)
                 {
+                    views.SetViewVisibility(OffTextViewIds[i], global::Android.Views.ViewStates.Gone);
+                    views.SetViewVisibility(InfoContainerIds[i], global::Android.Views.ViewStates.Visible);
+
+                    var timeText = string.Join(", ", dayShifts.Select(s => s.TimeRangeFormatted));
+                    views.SetTextViewText(TimeTagIds[i], timeText);
+                    ApplyTagColors(views, TimeTagIds[i], Resource.Drawable.widget_pill_base, timeHex);
+
+                    var wpNames = dayShifts
+                        .Select(s => allWorkplaceNames.TryGetValue(s.WorkplaceId, out var wpName) ? wpName : string.Empty)
+                        .Where(name => !string.IsNullOrWhiteSpace(name))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    if (wpNames.Count > 0)
+                    {
+                        views.SetTextViewText(WorkplaceTagIds[i], string.Join(", ", wpNames));
+                        ApplyTagColors(views, WorkplaceTagIds[i], Resource.Drawable.widget_pill_base, workplaceHex);
+                        views.SetViewVisibility(WorkplaceTagIds[i], global::Android.Views.ViewStates.Visible);
+                    }
+                    else
+                    {
+                        views.SetViewVisibility(WorkplaceTagIds[i], global::Android.Views.ViewStates.Gone);
+                    }
+
+                    var roles = dayShifts
+                        .Select(s => s.ShiftRole?.Trim() ?? string.Empty)
+                        .Where(r => !string.IsNullOrWhiteSpace(r))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    if (roles.Count > 0)
+                    {
+                        views.SetTextViewText(RoleTagIds[i], string.Join(", ", roles));
+                        ApplyTagColors(views, RoleTagIds[i], Resource.Drawable.widget_pill_base, roleHex);
+                        views.SetViewVisibility(RoleTagIds[i], global::Android.Views.ViewStates.Visible);
+                    }
+                    else
+                    {
+                        views.SetViewVisibility(RoleTagIds[i], global::Android.Views.ViewStates.Gone);
+                    }
+
                     var coworkers = dayShifts
                         .SelectMany(s => s.CoworkerList)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .ToList();
-                    var text = coworkers.Count > 0 ? string.Join("\n", coworkers) : "Một mình";
-                    views.SetTextViewText(ShiftTextViewIds[i], text);
-                    views.SetTextColor(ShiftTextViewIds[i], global::Android.Graphics.Color.ParseColor("#C2185B"));
+                    views.SetTextViewText(
+                        CoworkerTagIds[i],
+                        coworkers.Count > 0 ? string.Join(", ", coworkers) : "Một mình");
+                    ApplyTagColors(views, CoworkerTagIds[i], Resource.Drawable.widget_pill_base, coworkerHex);
+
+                    var totalBreakMins = dayShifts.Sum(s => s.EffectiveUnpaidBreakMinutes);
+                    if (totalBreakMins > 0)
+                    {
+                        var bh = totalBreakMins / 60;
+                        var bm = totalBreakMins % 60;
+                        var breakLabel = bh > 0 && bm > 0
+                            ? $"{bh}h{bm}p"
+                            : bh > 0 ? $"{bh}h" : $"{bm}p";
+                        views.SetTextViewText(BreakTagIds[i], $"Nghỉ trưa {breakLabel}");
+                        ApplyTagColors(views, BreakTagIds[i], Resource.Drawable.widget_pill_base, breakHex);
+                        views.SetViewVisibility(BreakTagIds[i], global::Android.Views.ViewStates.Visible);
+                    }
+                    else
+                    {
+                        views.SetViewVisibility(BreakTagIds[i], global::Android.Views.ViewStates.Gone);
+                    }
                 }
                 else
                 {
-                    views.SetTextViewText(ShiftTextViewIds[i], "Nghỉ");
-                    views.SetTextColor(ShiftTextViewIds[i], global::Android.Graphics.Color.ParseColor("#B5A5A8"));
+                    views.SetTextViewText(OffTextViewIds[i], "Nghỉ");
+                    views.SetViewVisibility(OffTextViewIds[i], global::Android.Views.ViewStates.Visible);
+                    views.SetViewVisibility(InfoContainerIds[i], global::Android.Views.ViewStates.Gone);
                 }
-
-                var isHighlighted = date == today || dayShifts.Count > 0;
-                views.SetInt(
-                    HeadIds[i],
-                    "setBackgroundResource",
-                    isHighlighted ? Resource.Drawable.widget_today_bg : 0);
             }
 
             var launchIntent = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName ?? string.Empty);
@@ -247,7 +397,44 @@ public class ShiftWidgetProvider : AppWidgetProvider
         }
     }
 
-    private static List<WorkShift> LoadWeekShiftsFromDatabase(Context context, DateTime startDate, DateTime endDate)
+    private static string GetWidgetColor(ISharedPreferences? prefs, string key, string fallback)
+    {
+        var saved = prefs?.GetString(key, fallback);
+        return WidgetThemeService.TryNormalizeHex(saved, out var normalized)
+            ? normalized
+            : fallback;
+    }
+
+    private static void ApplyRoundedTint(RemoteViews views, int viewId, int baseDrawableRes, string bgHex)
+    {
+        var bgColor = global::Android.Graphics.Color.ParseColor(bgHex);
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            views.SetInt(viewId, "setBackgroundResource", baseDrawableRes);
+            views.SetColorStateList(
+                viewId,
+                "setBackgroundTintList",
+                global::Android.Content.Res.ColorStateList.ValueOf(bgColor));
+        }
+        else
+        {
+            views.SetInt(viewId, "setBackgroundColor", bgColor.ToArgb());
+        }
+    }
+
+    private static void ApplyTagColors(RemoteViews views, int textViewId, int baseDrawableRes, string bgHex)
+    {
+        ApplyRoundedTint(views, textViewId, baseDrawableRes, bgHex);
+        var textHex = WidgetThemeService.ComputeContrastingTextHex(bgHex);
+        views.SetTextColor(textViewId, global::Android.Graphics.Color.ParseColor(textHex));
+    }
+
+    private static (
+        List<WorkShift> Shifts,
+        Dictionary<int, string> AllWorkplaceNames) LoadWeekDataFromDatabase(
+        Context context,
+        DateTime startDate,
+        DateTime endDate)
     {
         try
         {
@@ -258,22 +445,29 @@ public class ShiftWidgetProvider : AppWidgetProvider
 
             if (!File.Exists(dbPath))
             {
-                return [];
+                return ([], []);
             }
 
             using var conn = new SQLiteConnection(dbPath, DatabaseService.Flags);
+            conn.CreateTable<Workplace>();
             conn.CreateTable<WorkShift>();
+
+            var allWorkplaceNames = conn.Table<Workplace>()
+                .ToList()
+                .ToDictionary(w => w.Id, w => w.Name?.Trim() ?? string.Empty);
 
             var from = startDate.Date;
             var to = endDate.Date.AddDays(1).AddTicks(-1);
 
-            return conn.Table<WorkShift>()
+            var shifts = conn.Table<WorkShift>()
                 .Where(s => s.ShiftDate >= from && s.ShiftDate <= to)
                 .ToList();
+
+            return (shifts, allWorkplaceNames);
         }
         catch
         {
-            return [];
+            return ([], []);
         }
     }
 }

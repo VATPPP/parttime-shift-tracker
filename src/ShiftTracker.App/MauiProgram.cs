@@ -22,7 +22,16 @@ public static class MauiProgram
         builder.Services.AddSingleton<HolidayService>();
         builder.Services.AddSingleton<AnalyticsService>();
         builder.Services.AddSingleton<ThemeService>();
+        builder.Services.AddSingleton<WidgetThemeService>();
+        builder.Services.AddSingleton<WorkspaceContextService>();
+        builder.Services.AddSingleton<UpdateService>();
 
+        builder.Services.AddTransient<HomeViewModel>();
+        builder.Services.AddTransient<HomePage>();
+        builder.Services.AddTransient<WorkplaceEditorViewModel>();
+        builder.Services.AddTransient<WorkplaceEditorPage>();
+        builder.Services.AddTransient<WidgetAppearanceViewModel>();
+        builder.Services.AddTransient<WidgetAppearancePage>();
         builder.Services.AddTransient<CalendarViewModel>();
         builder.Services.AddTransient<CalendarPage>();
         builder.Services.AddTransient<MainShiftViewModel>();

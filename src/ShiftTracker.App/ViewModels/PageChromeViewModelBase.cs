@@ -234,6 +234,14 @@ public abstract partial class PageChromeViewModelBase : ObservableObject
         UpdateSelectedWallpaperAspect(item.AspectValue);
     }
 
+    [RelayCommand]
+    private async Task OpenWidgetAppearanceAsync()
+    {
+        ThemeErrorMessage = string.Empty;
+        IsThemePopupOpen = false;
+        await Shell.Current.GoToAsync(nameof(Views.WidgetAppearancePage));
+    }
+
     protected void OpenQuickJumpForDate(int month, int year)
     {
         PickerMonth = Math.Clamp(month, 1, 12);

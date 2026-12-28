@@ -6,8 +6,8 @@
     InputTransparent="True"
     CascadeInputTransparent="True">
 
-    <!-- Lớp 1 (dưới cùng): Nền màu hệ thống (Đen #121212 cho Dark Mode, Trắng #FFFFFF cho Light Mode) -->
-    <!-- Lớp 2 (ở giữa): Image hiển thị hình nền tùy chọn với Opacity và Aspect liên kết từ ThemeService -->
+    <!-- Layer 1 (bottom): System background color (#121212 Dark Mode, #FFFFFF Light Mode) -->
+    <!-- Layer 2 (middle): Optional custom wallpaper with Opacity and Aspect bound to ThemeService -->
     <Grid
         BackgroundColor="{DynamicResource AppBackgroundColor}"
         InputTransparent="True"

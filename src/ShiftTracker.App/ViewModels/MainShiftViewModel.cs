@@ -11,7 +11,14 @@ namespace ShiftTracker.App.ViewModels;
 public partial class MainShiftViewModel : PageChromeViewModelBase
 {
     private readonly DatabaseService _databaseService;
+    private readonly WorkspaceContextService _workspaceContext;
     private List<WorkShift> _allWeekShifts = [];
+
+    [ObservableProperty]
+    private string _currentWorkplaceName = "Nơi làm việc";
+
+    [ObservableProperty]
+    private Color _currentWorkplaceColor = Color.FromArgb(Workplace.ColorPalette[0]);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentMonthYearTitle))]
@@ -89,10 +96,14 @@ public partial class MainShiftViewModel : PageChromeViewModelBase
             ? $"Đang chọn: {WorkShift.GetVietnameseDayOfWeek(SelectedDate.Value.DayOfWeek)}, {SelectedDate.Value:dd/MM/yyyy}"
             : "Tổng quan 7 ngày trong tuần";
 
-    public MainShiftViewModel(DatabaseService databaseService, ThemeService themeService)
+    public MainShiftViewModel(
+        DatabaseService databaseService,
+        ThemeService themeService,
+        WorkspaceContextService workspaceContext)
         : base(themeService)
     {
         _databaseService = databaseService;
+        _workspaceContext = workspaceContext;
 
         var (weekStart, weekEnd) = AnalyticsService.GetWeekRange(DateTime.Today);
         WeekStartDate = weekStart;
@@ -100,6 +111,12 @@ public partial class MainShiftViewModel : PageChromeViewModelBase
         SelectedDate = DateTime.Today;
 
         BuildWeekDays();
+    }
+
+    [RelayCommand]
+    private async Task GoToHomeAsync()
+    {
+        await Shell.Current.GoToAsync("///HomePage");
     }
 
     [RelayCommand]
@@ -152,7 +169,11 @@ public partial class MainShiftViewModel : PageChromeViewModelBase
         try
         {
             IsBusy = true;
-            _allWeekShifts = await _databaseService.GetShiftsByDateRangeAsync(WeekStartDate, WeekEndDate);
+            var wp = await _workspaceContext.EnsureCurrentWorkplaceAsync(_databaseService);
+            CurrentWorkplaceName = wp.Name;
+            CurrentWorkplaceColor = TryParseColor(wp.ColorHex);
+
+            _allWeekShifts = await _databaseService.GetShiftsByDateRangeAsync(WeekStartDate, WeekEndDate, wp.Id);
 
             foreach (var shift in _allWeekShifts)
             {
@@ -171,6 +192,20 @@ public partial class MainShiftViewModel : PageChromeViewModelBase
         {
             IsBusy = false;
             IsRefreshing = false;
+        }
+    }
+
+    private static Color TryParseColor(string? hex)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(hex)
+                ? Color.FromArgb(Workplace.ColorPalette[0])
+                : Color.FromArgb(hex);
+        }
+        catch
+        {
+            return Color.FromArgb(Workplace.ColorPalette[0]);
         }
     }
 

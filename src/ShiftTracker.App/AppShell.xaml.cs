@@ -9,5 +9,7 @@ public partial class AppShell : Shell
         InitializeComponent();
 
         Routing.RegisterRoute(nameof(AddShiftPage), typeof(AddShiftPage));
+        Routing.RegisterRoute(nameof(WorkplaceEditorPage), typeof(WorkplaceEditorPage));
+        Routing.RegisterRoute(nameof(WidgetAppearancePage), typeof(WidgetAppearancePage));
     }
 }

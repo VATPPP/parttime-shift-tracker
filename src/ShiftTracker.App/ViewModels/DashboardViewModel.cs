@@ -15,7 +15,14 @@ public partial class DashboardViewModel : PageChromeViewModelBase
 
     private readonly DatabaseService _databaseService;
     private readonly AnalyticsService _analyticsService;
+    private readonly WorkspaceContextService _workspaceContext;
     private List<WorkShift> _monthShifts = [];
+
+    [ObservableProperty]
+    private string _currentWorkplaceName = "Nơi làm việc";
+
+    [ObservableProperty]
+    private Color _currentWorkplaceColor = Color.FromArgb(Workplace.ColorPalette[0]);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentMonthYearTitle))]
@@ -155,13 +162,21 @@ public partial class DashboardViewModel : PageChromeViewModelBase
     public DashboardViewModel(
         DatabaseService databaseService,
         AnalyticsService analyticsService,
-        ThemeService themeService)
+        ThemeService themeService,
+        WorkspaceContextService workspaceContext)
         : base(themeService)
     {
         _databaseService = databaseService;
         _analyticsService = analyticsService;
+        _workspaceContext = workspaceContext;
 
         BuildWeeklyChart();
+    }
+
+    [RelayCommand]
+    private async Task GoToHomeAsync()
+    {
+        await Shell.Current.GoToAsync("///HomePage");
     }
 
     [RelayCommand]
@@ -175,7 +190,11 @@ public partial class DashboardViewModel : PageChromeViewModelBase
         try
         {
             IsBusy = true;
-            _monthShifts = await _databaseService.GetShiftsByMonthAsync(CurrentYear, CurrentMonth);
+            var wp = await _workspaceContext.EnsureCurrentWorkplaceAsync(_databaseService);
+            CurrentWorkplaceName = wp.Name;
+            CurrentWorkplaceColor = TryParseColor(wp.ColorHex);
+
+            _monthShifts = await _databaseService.GetShiftsByMonthAsync(CurrentYear, CurrentMonth, wp.Id);
             Summary = _analyticsService.CalculateSummary(_monthShifts);
 
             BuildWeeklyChart();
@@ -188,6 +207,20 @@ public partial class DashboardViewModel : PageChromeViewModelBase
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private static Color TryParseColor(string? hex)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(hex)
+                ? Color.FromArgb(Workplace.ColorPalette[0])
+                : Color.FromArgb(hex);
+        }
+        catch
+        {
+            return Color.FromArgb(Workplace.ColorPalette[0]);
         }
     }
 

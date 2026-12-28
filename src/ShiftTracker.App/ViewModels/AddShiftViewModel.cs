@@ -13,6 +13,8 @@ public partial class AddShiftViewModel : ObservableObject
 {
     private readonly DatabaseService _databaseService;
     private readonly HolidayService _holidayService;
+    private readonly WorkspaceContextService _workspaceContext;
+    private Workplace? _activeWorkplace;
     private bool _isLoadingExisting;
     private readonly HashSet<string> _selectedCoworkerNames = new(StringComparer.OrdinalIgnoreCase);
 
@@ -26,6 +28,27 @@ public partial class AddShiftViewModel : ObservableObject
 
     [ObservableProperty]
     private string? _initialDateString;
+
+    [ObservableProperty]
+    private string _activeWorkplaceName = "Nơi làm việc";
+
+    [ObservableProperty]
+    private Color _activeWorkplaceColor = Color.FromArgb(Workplace.ColorPalette[0]);
+
+    [ObservableProperty]
+    private string _hourlyRateText = WorkShift.DefaultHourlyRate.ToString("0", CultureInfo.InvariantCulture);
+
+    [ObservableProperty]
+    private bool _isHolidayEnabled = true;
+
+    [ObservableProperty]
+    private string _holidayMultiplierHintText = "Nhân x2 giờ thường và x4 giờ OT sau 22:00";
+
+    [ObservableProperty]
+    private string _lateRuleHintText = "≤ 4 phút: miễn phạt • > 4 phút: 1k/phút";
+
+    [ObservableProperty]
+    private string _previewOtLabel = "⚡ Lương tăng ca (OT sau 22:00):";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeaderDateText))]
@@ -42,6 +65,18 @@ public partial class AddShiftViewModel : ObservableObject
     private TimeSpan _endTime = WorkShift.FirstPresetEnd;
 
     [ObservableProperty]
+    private TimeSpan _firstPresetStart = WorkShift.FirstPresetStart;
+
+    [ObservableProperty]
+    private TimeSpan _firstPresetEnd = WorkShift.FirstPresetEnd;
+
+    [ObservableProperty]
+    private TimeSpan _secondPresetStart = WorkShift.SecondPresetStart;
+
+    [ObservableProperty]
+    private TimeSpan _secondPresetEnd = WorkShift.SecondPresetEnd;
+
+    [ObservableProperty]
     private bool _isHoliday;
 
     [ObservableProperty]
@@ -53,6 +88,20 @@ public partial class AddShiftViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isManageTagsPopupOpen;
+
+    [ObservableProperty]
+    private bool _hasUnpaidBreak;
+
+    [ObservableProperty]
+    private string _unpaidBreakHoursText = string.Empty;
+
+    [ObservableProperty]
+    private string _unpaidBreakMinutesText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPackingRole))]
+    [NotifyPropertyChangedFor(nameof(IsCashierRole))]
+    private string _shiftRole = string.Empty;
 
     [ObservableProperty]
     private bool _hasLate;
@@ -95,17 +144,36 @@ public partial class AddShiftViewModel : ObservableObject
     public string HeaderDateText =>
         $"{WorkShift.GetVietnameseDayOfWeek(ShiftDate.DayOfWeek)}, {ShiftDate:dd/MM/yyyy}";
 
+    public string FirstPresetLabel =>
+        $"{FirstPresetStart:hh\\:mm} - {FirstPresetEnd:hh\\:mm}";
+
+    public string SecondPresetLabel =>
+        $"{SecondPresetStart:hh\\:mm} - {SecondPresetEnd:hh\\:mm}";
+
     public bool IsFirstPreset =>
         ExtraTimeSlots.Count == 0 &&
-        StartTime == WorkShift.FirstPresetStart &&
-        EndTime == WorkShift.FirstPresetEnd;
+        StartTime == FirstPresetStart &&
+        EndTime == FirstPresetEnd;
 
     public bool IsSecondPreset =>
         ExtraTimeSlots.Count == 0 &&
-        StartTime == WorkShift.SecondPresetStart &&
-        EndTime == WorkShift.SecondPresetEnd;
+        StartTime == SecondPresetStart &&
+        EndTime == SecondPresetEnd;
 
     public bool HasHolidayHint => !string.IsNullOrWhiteSpace(HolidayHintText);
+
+    public bool IsPackingRole =>
+        string.Equals(ShiftRole?.Trim(), "Gói đơn", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsCashierRole =>
+        string.Equals(ShiftRole?.Trim(), "Thu ngân", StringComparison.OrdinalIgnoreCase);
+
+    public bool PreviewHasBreak => CurrentShift.HasEffectiveUnpaidBreak;
+
+    public string PreviewBreakText =>
+        CurrentShift.HasEffectiveUnpaidBreak
+            ? $"-{CurrentShift.UnpaidBreakFormatted}"
+            : "0p";
 
     public string PreviewDurationText => CurrentShift.DurationFormatted;
 
@@ -123,9 +191,11 @@ public partial class AddShiftViewModel : ObservableObject
     public string PreviewLatePenaltyText =>
         CurrentShift.LateMinutes <= 0
             ? "0k"
-            : CurrentShift.IsLatePenalized
-                ? $"-{WorkShift.FormatCurrencyK(CurrentShift.LatePenaltyAmount)} ({CurrentShift.LateMinutes} phút)"
-                : $"0k (Trễ {CurrentShift.LateMinutes}p - Miễn phạt)";
+            : CurrentShift.LatePenaltyMode == LatePenaltyMode.None
+                ? $"0k (Trễ {CurrentShift.LateMinutes}p - Không phạt)"
+                : CurrentShift.IsLatePenalized
+                    ? $"-{WorkShift.FormatCurrencyK(CurrentShift.LatePenaltyAmount)} ({CurrentShift.LateMinutes} phút)"
+                    : $"0k (Trễ {CurrentShift.LateMinutes}p - Miễn phạt)";
 
     public bool PreviewHasOtherPenalty =>
         CurrentShift.HasOtherPenalty && CurrentShift.EffectiveOtherPenaltyAmount > 0m;
@@ -135,14 +205,103 @@ public partial class AddShiftViewModel : ObservableObject
 
     public string PreviewNetSalaryText => CurrentShift.NetShiftSalaryFormatted;
 
-    public AddShiftViewModel(DatabaseService databaseService, HolidayService holidayService)
+    public AddShiftViewModel(
+        DatabaseService databaseService,
+        HolidayService holidayService,
+        WorkspaceContextService workspaceContext)
     {
         _databaseService = databaseService;
         _holidayService = holidayService;
+        _workspaceContext = workspaceContext;
 
-        CheckHolidayForDate(ShiftDate, autoToggle: true);
+        if (_workspaceContext.CurrentWorkplace is not null)
+        {
+            ApplyWorkplaceContext(_workspaceContext.CurrentWorkplace, applyShiftDefaults: true);
+        }
+
+        CheckHolidayForDate(ShiftDate, autoToggle: IsHolidayEnabled);
         SyncToCurrentShift();
-        _ = LoadSavedTagsAsync();
+        _ = InitializeNewShiftAsync();
+    }
+
+    private async Task InitializeNewShiftAsync()
+    {
+        if (IsEditing)
+        {
+            return;
+        }
+
+        var wp = await _workspaceContext.EnsureCurrentWorkplaceAsync(_databaseService);
+        if (IsEditing)
+        {
+            return;
+        }
+
+        ApplyWorkplaceContext(wp, applyShiftDefaults: true);
+        CheckHolidayForDate(ShiftDate, autoToggle: IsHolidayEnabled);
+        SyncToCurrentShift();
+        await LoadSavedTagsAsync();
+    }
+
+    private void ApplyWorkplaceContext(Workplace wp, bool applyShiftDefaults)
+    {
+        _activeWorkplace = wp;
+        ActiveWorkplaceName = wp.Name;
+        ActiveWorkplaceColor = TryParseColor(wp.ColorHex);
+
+        FirstPresetStart = wp.FirstPresetStart;
+        FirstPresetEnd = wp.FirstPresetEnd;
+        SecondPresetStart = wp.SecondPresetStart;
+        SecondPresetEnd = wp.SecondPresetEnd;
+        OnPropertyChanged(nameof(FirstPresetLabel));
+        OnPropertyChanged(nameof(SecondPresetLabel));
+        OnPropertyChanged(nameof(IsFirstPreset));
+        OnPropertyChanged(nameof(IsSecondPreset));
+
+        IsHolidayEnabled = wp.IsHolidayEnabled;
+        if (!wp.IsHolidayEnabled && applyShiftDefaults)
+        {
+            IsHoliday = false;
+        }
+
+        if (applyShiftDefaults)
+        {
+            CurrentShift.ApplyWorkplaceDefaults(wp);
+            HourlyRateText = CurrentShift.HourlyRate.ToString("0", CultureInfo.InvariantCulture);
+            StartTime = wp.FirstPresetStart;
+            EndTime = wp.FirstPresetEnd;
+        }
+
+        UpdateRuleHintsFromCurrentShift();
+    }
+
+    private void UpdateRuleHintsFromCurrentShift()
+    {
+        var regMult = CurrentShift.HolidayRegularMultiplierValue > 0m
+            ? CurrentShift.HolidayRegularMultiplierValue
+            : 2m;
+        var otMult = CurrentShift.HolidayOtMultiplierValue > 0m
+            ? CurrentShift.HolidayOtMultiplierValue
+            : 4m;
+
+        HolidayMultiplierHintText = CurrentShift.IsOtEnabled
+            ? $"Nhân x{regMult.ToString("0.#", CultureInfo.InvariantCulture)} giờ thường và x{otMult.ToString("0.#", CultureInfo.InvariantCulture)} giờ OT sau {CurrentShift.OtThreshold:hh\\:mm}"
+            : $"Nhân x{regMult.ToString("0.#", CultureInfo.InvariantCulture)} giờ làm trong ngày lễ";
+
+        PreviewOtLabel = CurrentShift.IsOtEnabled
+            ? $"⚡ Lương tăng ca (OT sau {CurrentShift.OtThreshold:hh\\:mm}):"
+            : "⚡ Lương tăng ca (OT):";
+
+        LateRuleHintText = CurrentShift.LatePenaltyMode switch
+        {
+            LatePenaltyMode.None => "Nơi làm này không phạt đi trễ",
+            LatePenaltyMode.FixedPerOccurrence => CurrentShift.FreeLateMinutes > 0
+                ? $"≤ {CurrentShift.FreeLateMinutes} phút: miễn phạt • > {CurrentShift.FreeLateMinutes} phút: {WorkShift.FormatCurrencyK(CurrentShift.FixedLatePenalty)}/lần"
+                : $"Phạt cố định {WorkShift.FormatCurrencyK(CurrentShift.FixedLatePenalty)} mỗi lần đi trễ",
+            _ => CurrentShift.FreeLateMinutes > 0
+                ? $"≤ {CurrentShift.FreeLateMinutes} phút: miễn phạt • > {CurrentShift.FreeLateMinutes} phút: {WorkShift.FormatCurrencyK(CurrentShift.LatePenaltyRate)}/phút"
+                : $"Phạt {WorkShift.FormatCurrencyK(CurrentShift.LatePenaltyRate)}/phút đi trễ"
+        };
     }
 
     async partial void OnShiftIdChanged(int value)
@@ -175,15 +334,47 @@ public partial class AddShiftViewModel : ObservableObject
 
     partial void OnShiftDateChanged(DateTime value)
     {
-        CheckHolidayForDate(value, autoToggle: !_isLoadingExisting);
+        CheckHolidayForDate(value, autoToggle: !_isLoadingExisting && IsHolidayEnabled);
         SyncToCurrentShift();
     }
+
+    partial void OnHourlyRateTextChanged(string value) => SyncToCurrentShift();
 
     partial void OnStartTimeChanged(TimeSpan value) => SyncToCurrentShift();
 
     partial void OnEndTimeChanged(TimeSpan value) => SyncToCurrentShift();
 
     partial void OnIsHolidayChanged(bool value) => SyncToCurrentShift();
+
+    partial void OnHasUnpaidBreakChanged(bool value)
+    {
+        if (!value)
+        {
+            UnpaidBreakHoursText = string.Empty;
+            UnpaidBreakMinutesText = string.Empty;
+        }
+
+        SyncToCurrentShift();
+    }
+
+    partial void OnUnpaidBreakHoursTextChanged(string value) => SyncToCurrentShift();
+
+    partial void OnUnpaidBreakMinutesTextChanged(string value) => SyncToCurrentShift();
+
+    partial void OnShiftRoleChanged(string value) => SyncToCurrentShift();
+
+    [RelayCommand]
+    private void ToggleShiftRole(string? role)
+    {
+        if (string.IsNullOrWhiteSpace(role))
+        {
+            return;
+        }
+
+        ShiftRole = string.Equals(ShiftRole?.Trim(), role.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : role.Trim();
+    }
 
     partial void OnHasLateChanged(bool value)
     {
@@ -227,8 +418,8 @@ public partial class AddShiftViewModel : ObservableObject
     [RelayCommand]
     private void SelectFirstPreset()
     {
-        StartTime = WorkShift.FirstPresetStart;
-        EndTime = WorkShift.FirstPresetEnd;
+        StartTime = FirstPresetStart;
+        EndTime = FirstPresetEnd;
         OnPropertyChanged(nameof(IsFirstPreset));
         OnPropertyChanged(nameof(IsSecondPreset));
     }
@@ -236,8 +427,8 @@ public partial class AddShiftViewModel : ObservableObject
     [RelayCommand]
     private void SelectSecondPreset()
     {
-        StartTime = WorkShift.SecondPresetStart;
-        EndTime = WorkShift.SecondPresetEnd;
+        StartTime = SecondPresetStart;
+        EndTime = SecondPresetEnd;
         OnPropertyChanged(nameof(IsFirstPreset));
         OnPropertyChanged(nameof(IsSecondPreset));
     }
@@ -328,6 +519,7 @@ public partial class AddShiftViewModel : ObservableObject
             return;
         }
 
+        var wpId = _activeWorkplace?.Id ?? _workspaceContext.CurrentWorkplaceId;
         var names = NewCoworkerName
             .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -339,7 +531,7 @@ public partial class AddShiftViewModel : ObservableObject
                 continue;
             }
 
-            var savedTag = await _databaseService.AddTagAsync(trimmed);
+            var savedTag = await _databaseService.AddTagAsync(trimmed, wpId);
             if (savedTag is not null)
             {
                 _selectedCoworkerNames.Add(savedTag.Name);
@@ -380,9 +572,10 @@ public partial class AddShiftViewModel : ObservableObject
 
         SyncToCurrentShift();
 
+        var page = Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page;
+
         if (CurrentShift.TotalMinutes <= 0)
         {
-            var page = Application.Current?.Windows.FirstOrDefault()?.Page;
             if (page is not null)
             {
                 await page.DisplayAlertAsync(
@@ -394,9 +587,44 @@ public partial class AddShiftViewModel : ObservableObject
             return;
         }
 
+        // Warn if shift overlaps with any existing shift across workplaces
+        var candidateSlots = GetAllSlots();
+        var overlaps = await _databaseService.FindOverlappingShiftsAsync(
+            ShiftDate.Date,
+            candidateSlots,
+            excludeShiftId: ShiftId);
+
+        if (overlaps.Count > 0 && page is not null)
+        {
+            var detailLines = overlaps
+                .Select(o => $"• {o.WorkplaceName}: {o.OverlapText}")
+                .ToList();
+            var message =
+                $"Ca làm ngày {ShiftDate:dd/MM/yyyy} đang bị trùng khung giờ với:\n" +
+                string.Join("\n", detailLines) +
+                "\n\nBạn vẫn muốn lưu ca này chứ?";
+
+            var proceed = await page.DisplayAlertAsync(
+                "Cảnh báo trùng khung giờ ⚠️",
+                message,
+                "Vẫn lưu",
+                "Kiểm tra lại");
+
+            if (!proceed)
+            {
+                return;
+            }
+        }
+
         try
         {
             IsSaving = true;
+            if (CurrentShift.WorkplaceId <= 0)
+            {
+                var wp = _activeWorkplace ?? await _workspaceContext.EnsureCurrentWorkplaceAsync(_databaseService);
+                CurrentShift.WorkplaceId = wp.Id;
+            }
+
             CurrentShift.WorkDate = ShiftDate.Date;
             CurrentShift.ShiftDate = ShiftDate.Date;
             await _databaseService.SaveShiftAsync(CurrentShift);
@@ -416,7 +644,7 @@ public partial class AddShiftViewModel : ObservableObject
             return;
         }
 
-        var page = Application.Current?.Windows.FirstOrDefault()?.Page;
+        var page = Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page;
         if (page is not null)
         {
             var confirmed = await page.DisplayAlertAsync(
@@ -451,14 +679,15 @@ public partial class AddShiftViewModel : ObservableObject
 
     public async Task LoadSavedTagsAsync()
     {
-        var dbTags = await _databaseService.GetAllTagsAsync();
+        var wpId = _activeWorkplace?.Id ?? _workspaceContext.CurrentWorkplaceId;
+        var dbTags = await _databaseService.GetAllTagsAsync(wpId > 0 ? wpId : null);
 
         foreach (var selectedName in _selectedCoworkerNames.ToList())
         {
             var existsInDb = dbTags.Any(t => string.Equals(t.Name, selectedName, StringComparison.OrdinalIgnoreCase));
             if (!existsInDb)
             {
-                var created = await _databaseService.AddTagAsync(selectedName);
+                var created = await _databaseService.AddTagAsync(selectedName, wpId);
                 if (created is not null)
                 {
                     dbTags.Add(created);
@@ -496,10 +725,17 @@ public partial class AddShiftViewModel : ObservableObject
             return;
         }
 
+        var wp = await _databaseService.GetWorkplaceByIdAsync(existing.WorkplaceId)
+                 ?? await _workspaceContext.EnsureCurrentWorkplaceAsync(_databaseService);
+
         try
         {
             _isLoadingExisting = true;
             CurrentShift = existing;
+            ApplyWorkplaceContext(wp, applyShiftDefaults: false);
+            UpdateRuleHintsFromCurrentShift();
+
+            HourlyRateText = existing.HourlyRate.ToString("0", CultureInfo.InvariantCulture);
             ShiftDate = existing.ShiftDate.Date;
 
             var parsedSlots = ShiftTimeSlot.ParseSlots(existing.TimeSlotsText, existing.StartTime, existing.EndTime);
@@ -527,6 +763,26 @@ public partial class AddShiftViewModel : ObservableObject
 
             IsHoliday = existing.IsHoliday;
 
+            ShiftRole = existing.ShiftRole ?? string.Empty;
+
+            HasUnpaidBreak = existing.HasUnpaidBreak || existing.UnpaidBreakMinutes > 0;
+            if (existing.UnpaidBreakMinutes > 0)
+            {
+                var breakHours = existing.UnpaidBreakMinutes / 60;
+                var breakMins = existing.UnpaidBreakMinutes % 60;
+                UnpaidBreakHoursText = breakHours > 0
+                    ? breakHours.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty;
+                UnpaidBreakMinutesText = breakMins > 0
+                    ? breakMins.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty;
+            }
+            else
+            {
+                UnpaidBreakHoursText = string.Empty;
+                UnpaidBreakMinutesText = string.Empty;
+            }
+
             HasLate = existing.HasLate || existing.LateMinutes > 0;
             LateMinutesText = existing.LateMinutes > 0
                 ? existing.LateMinutes.ToString(CultureInfo.InvariantCulture)
@@ -549,6 +805,20 @@ public partial class AddShiftViewModel : ObservableObject
             _isLoadingExisting = false;
             SyncToCurrentShift();
         }
+    }
+
+    private List<(TimeSpan Start, TimeSpan End)> GetAllSlots()
+    {
+        var allSlots = new List<(TimeSpan Start, TimeSpan End)>
+        {
+            (StartTime, EndTime)
+        };
+        foreach (var extra in ExtraTimeSlots)
+        {
+            allSlots.Add((extra.StartTime, extra.EndTime));
+        }
+
+        return allSlots;
     }
 
     private void ReindexExtraSlots()
@@ -588,20 +858,23 @@ public partial class AddShiftViewModel : ObservableObject
         }
 
         CurrentShift.Id = ShiftId;
+        if (_activeWorkplace is not null && CurrentShift.WorkplaceId <= 0)
+        {
+            CurrentShift.WorkplaceId = _activeWorkplace.Id;
+        }
+
+        var parsedRate = ParseNonNegativeDecimal(HourlyRateText);
+        if (parsedRate > 0m)
+        {
+            CurrentShift.HourlyRate = parsedRate;
+        }
+
         CurrentShift.WorkDate = ShiftDate.Date;
         CurrentShift.ShiftDate = ShiftDate.Date;
         CurrentShift.StartTime = StartTime;
         CurrentShift.EndTime = EndTime;
 
-        var allSlots = new List<(TimeSpan Start, TimeSpan End)>
-        {
-            (StartTime, EndTime)
-        };
-        foreach (var extra in ExtraTimeSlots)
-        {
-            allSlots.Add((extra.StartTime, extra.EndTime));
-        }
-
+        var allSlots = GetAllSlots();
         CurrentShift.TimeSlotsText = ShiftTimeSlot.SerializeSlots(allSlots);
         CurrentShift.ShiftType = CurrentShift.TimeSlotsText;
 
@@ -616,6 +889,15 @@ public partial class AddShiftViewModel : ObservableObject
 
         CurrentShift.CoworkersText = string.Join(", ", selectedNames);
         CurrentShift.IsHoliday = IsHoliday;
+
+        CurrentShift.ShiftRole = ShiftRole?.Trim() ?? string.Empty;
+
+        CurrentShift.HasUnpaidBreak = HasUnpaidBreak;
+        var breakHours = ParseNonNegativeInt(UnpaidBreakHoursText);
+        var breakMinutes = ParseNonNegativeInt(UnpaidBreakMinutesText);
+        CurrentShift.UnpaidBreakMinutes = HasUnpaidBreak
+            ? Math.Max(0, breakHours * 60 + breakMinutes)
+            : 0;
 
         CurrentShift.HasLate = HasLate;
         CurrentShift.LateMinutes = HasLate
@@ -639,6 +921,8 @@ public partial class AddShiftViewModel : ObservableObject
             : string.Empty;
 
         OnPropertyChanged(nameof(CurrentShift));
+        OnPropertyChanged(nameof(PreviewHasBreak));
+        OnPropertyChanged(nameof(PreviewBreakText));
         OnPropertyChanged(nameof(PreviewDurationText));
         OnPropertyChanged(nameof(PreviewRegularWageText));
         OnPropertyChanged(nameof(PreviewHasOt));
@@ -648,6 +932,20 @@ public partial class AddShiftViewModel : ObservableObject
         OnPropertyChanged(nameof(PreviewHasOtherPenalty));
         OnPropertyChanged(nameof(PreviewOtherPenaltyText));
         OnPropertyChanged(nameof(PreviewNetSalaryText));
+    }
+
+    private static Color TryParseColor(string? hex)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(hex)
+                ? Color.FromArgb(Workplace.ColorPalette[0])
+                : Color.FromArgb(hex);
+        }
+        catch
+        {
+            return Color.FromArgb(Workplace.ColorPalette[0]);
+        }
     }
 
     private static int ParseNonNegativeInt(string? input)
